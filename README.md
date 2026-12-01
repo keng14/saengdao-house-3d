@@ -28,8 +28,7 @@ npm run build     # ได้โฟลเดอร์ dist/ สำหรับ�
 git init -b main
 git add .
 git commit -m "Saengdao house 3D viewer"
-git remote add origin https://github.com/keng14/saengdao-house-3d
-
+git remote add origin https://github.com/<ชื่อผู้ใช้>/<ชื่อ-repo>.git
 git push -u origin main
 ```
 
