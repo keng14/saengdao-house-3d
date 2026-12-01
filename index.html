@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>บ้านแสงดาว 3D</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main id="view" aria-label="โมเดลสามมิติ ลากเพื่อหมุน เลื่อนล้อเมาส์เพื่อซูม">
+      <p id="status" role="status"></p>
+    </main>
+
+    <aside id="panel">
+      <h1>บ้านแสงดาว</h1>
+      <div id="tabs" class="row" role="group" aria-label="เลือกโมเดล"></div>
+
+      <h2>มุมมองสำเร็จรูป</h2>
+      <div id="presets" class="row" role="group" aria-label="มุมมองสำเร็จรูป"></div>
+
+      <fieldset>
+        <legend>เปิด / ปิดส่วนต่าง ๆ</legend>
+        <div id="layers"></div>
+      </fieldset>
+
+      <div id="rebar-box" hidden>
+        <label class="check"><input type="checkbox" id="rebar" /> แสดงเหล็กเสริม (คอนกรีตโปร่งใส)</label>
+        <ul id="legend" hidden>
+          <li><i style="background: #7b2fbf"></i>DB16</li>
+          <li><i style="background: #c81e1e"></i>DB12</li>
+          <li><i style="background: #1769c2"></i>RB9</li>
+          <li><i style="background: #e8a200"></i>RB6</li>
+          <li><i style="background: #1b1b1b"></i>ลวดอัดแรง 4 มม.</li>
+        </ul>
+      </div>
+
+      <div class="row">
+        <button type="button" id="reset">จัดมุมกล้องใหม่</button>
+        <button type="button" id="top">มองจากด้านบน</button>
+      </div>
+      <p class="hint">ลาก = หมุน · คลิกขวาลาก = เลื่อน · ล้อเมาส์ / สองนิ้ว = ซูม</p>
+      <p class="hint">โมเดลเพื่อการแสดงผล ไม่ใช้แทนแบบก่อสร้าง</p>
+    </aside>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,44 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  display: flex;
+  height: 100dvh;
+  font: 15px/1.5 system-ui, 'Leelawadee UI', sans-serif;
+  color: #1d2530;
+  background: #fff;
+}
+#view { position: relative; flex: 1; min-width: 0; min-height: 0; background: #dfe7ef; }
+#view canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#status {
+  position: absolute; z-index: 1; top: 12px; left: 12px; margin: 0;
+  padding: 6px 12px; border-radius: 6px; background: #1d2530; color: #fff;
+}
+#status:empty { display: none; }
+#panel { order: -1; width: 290px; padding: 16px; overflow-y: auto; border-right: 1px solid #d3dae2; }
+h1 { margin: 0 0 12px; font-size: 20px; }
+h2, legend { margin: 16px 0 8px; padding: 0; font-size: 13px; font-weight: 600; color: #56616f; }
+fieldset { margin: 16px 0 0; padding: 0; border: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; }
+button {
+  padding: 7px 12px; font: inherit; color: inherit; cursor: pointer;
+  background: #fff; border: 1px solid #b9c3ce; border-radius: 6px;
+}
+button:hover { background: #eef2f6; }
+button[aria-pressed='true'] { background: #7a3426; border-color: #7a3426; color: #fff; }
+#tabs button { flex: 1; }
+:focus-visible { outline: 3px solid #1769c2; outline-offset: 2px; }
+.check { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: #7a3426; }
+#rebar-box { margin-top: 12px; padding-top: 8px; border-top: 1px solid #d3dae2; }
+#legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 13px; }
+#legend[hidden] { display: none; }
+#legend i { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 2px; }
+#panel > .row { margin-top: 16px; }
+.hint { margin: 10px 0 0; font-size: 12px; color: #66717f; }
+
+/* phone: model on top, controls below */
+@media (max-width: 700px) {
+  body { flex-direction: column; }
+  #view { flex: none; height: 55dvh; }
+  #panel { order: 0; flex: 1; width: auto; border-right: 0; border-top: 1px solid #d3dae2; }
+}

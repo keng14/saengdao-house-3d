@@ -1,0 +1,16 @@
+{
+  "name": "saengdao-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node tools/check-models.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0",
+    "vite": "^8.4.0"
+  }
+}
