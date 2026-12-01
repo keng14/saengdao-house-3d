@@ -16,6 +16,7 @@ COLUMNS = [g + n for g in "ABC" for n in "1234"] + ["D3", "D4"]
 XY = {k: (GX[k[1]], GY[k[0]]) for k in COLUMNS}
 T35 = math.tan(math.radians(35))
 PLATE_TOP = 6.75
+PILE_SHOWN = 5.0
 
 # ---------------------------------------------------------------- scene
 old = bpy.data.collections.get("Structure")
@@ -144,9 +145,8 @@ def i_section(x, y, z):
 
 
 for k, (x, y) in XY.items():
-    for i, (z0, z1) in enumerate(((-18.2, -9.2), (-9.2, -0.2))):          # two 9 m lengths, 18 m total
-        prisms(f"Pile I-0.22 {k} part {i + 1}", [(i_section(x, y, z0), (0, 0, z1 - z0))], PILE, "01 Piles")
-    box(f"Pile splice {k}", x - 0.118, x + 0.118, y - 0.118, y + 0.118, -9.26, -9.14, STEEL, "01 Piles")
+    # drawn 5 m long so the model is easy to orbit; the design pile is 18 m (two lengths spliced)
+    prisms(f"Pile I-0.22 {k}", [(i_section(x, y, -0.2 - PILE_SHOWN), (0, 0, PILE_SHOWN))], PILE, "01 Piles")
     # footing 0.40 x 0.40 x 0.40, pile head embedded 0.20
     box(f"Footing F1A {k}", x - 0.2, x + 0.2, y - 0.2, y + 0.2, -0.4, 0.0, FOOT, "02 Footings")
     for nm, z0, z1, mat in (("Lean concrete", -0.45, -0.4, LEAN), ("Sand bed", -0.55, -0.45, SAND)):

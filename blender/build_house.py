@@ -13,6 +13,7 @@ X1, X2, X3, X4 = 0.0, 3.0, 5.2, 8.2
 YD, YC, YB, YA, YBATH = 0.0, 2.0, 5.0, 8.0, 9.1
 F1, F2, EAVE_WALL = 0.5, 3.75, 6.73
 PITCH = math.tan(math.radians(35))
+WALLS, OPENINGS = [], []  # quantities for tools/boq.py: wall panels, and one code per door / window
 
 # ---------------------------------------------------------------- scene, materials
 old = bpy.data.collections.get("House")
@@ -112,6 +113,7 @@ def panel(name, axis, c, uz, t, mat, coll):
 
 def wall(name, axis, c, u0, u1, z0, z1, holes=(), t=0.12, mat=WALL, coll="Ground floor"):
     """Wall split into boxes around rectangular holes (hu0, hu1, hz0, hz1)."""
+    WALLS.append((axis, c, u0, u1, z0, z1, list(holes), t))
     for h in holes:
         assert u0 - 1e-6 <= h[0] < h[1] <= u1 + 1e-6 and z0 - 1e-6 <= h[2] < h[3] <= z1 + 1e-6, (name, h)
     cuts = sorted({u0, u1, *[h[0] for h in holes], *[h[1] for h in holes]})
@@ -176,6 +178,7 @@ def window(kind, name, axis, c, centre, floor, coll, out=0):
         3: (0.6, 1.65, 2.15, [1], 1),
         4: (1.4, None, None, [1, 1, 1], 1),
     }[kind]
+    OPENINGS.append(f"W{kind}")
     u0, u1 = centre - w / 2, centre + w / 2
     z0, z1 = (2.55, 3.25) if kind == 4 else (floor + sill, floor + head)
     glazed(name, axis, c, u0, u1, z0, z1, cols, rows, coll)
@@ -187,6 +190,7 @@ def window(kind, name, axis, c, centre, floor, coll, out=0):
 
 def glass_door(name, axis, c, u0, floor, side, leaves, leaf, coll):
     """Types 1 and 2: fixed side lights around glazed leaves with solid lower panels."""
+    OPENINGS.append("D1" if leaves == 2 else "D2")
     u = u0
     z1 = floor + 2.05
     glazed(name + ".sideL", axis, c, u, u + side, floor, z1, [1], 5, coll)
@@ -202,6 +206,7 @@ def glass_door(name, axis, c, u0, floor, side, leaves, leaf, coll):
 
 def solid_door(name, axis, c, u0, width, floor, coll, louvre=False):
     """Types 3 (panelled, 0.9) and 4 (louvred, 0.8)."""
+    OPENINGS.append("D4" if louvre else "D3")
     u1, z1 = u0 + width, floor + 2.05
     for a, b in ((u0, u0 + FR), (u1 - FR, u1)):
         ubox(name + ".jamb", axis, c, a, b, -0.07, 0.07, floor, z1, WOOD, coll)
@@ -372,6 +377,7 @@ T = EAVE_WALL
 wall("U bed3 front", "x", YC, X1, X2, 3.65, T, [window(1, "U W1 bed3", "x", YC, 1.5, F2, U, out=-1)], coll=U)
 # type 5 arched window over the stair
 AX0, AX1, ASP = 3.4, 4.8, 5.15
+OPENINGS.append("W5")
 wall("U stair front", "x", YC, X2, X3, 3.65, T, [(AX0, AX1, F2, 5.87)], coll=U)
 arch_fill("U arch spandrel", "x", YC, AX0, AX1, ASP, 5.85, 5.87, 0.12, WALL, U)
 arc = [(4.1 - 0.7 * math.cos(math.pi * i / 24), ASP + 0.7 * math.sin(math.pi * i / 24)) for i in range(25)]
@@ -408,6 +414,7 @@ wall("U master-hall", "y", X3, YC, YA, 3.65, T,
 # bath 2 projects under the long back slope, so its side walls follow the roof
 for x in (X2, X3):
     panel("U bath side", "y", x, [(YA, 3.65), (YBATH, 3.65), (YBATH, 5.9), (YA, T)], 0.2, WALL, U)
+    WALLS.append(("y", x, YA, YBATH, 3.65, (T + 5.9) / 2, [], 0.2))  # sloped top: average height
 wall("U bath back", "x", YBATH, X2, X3, 3.55, 5.9, [
     window(3, "U W3 a", "x", YBATH, 3.65, 3.65, U),
     window(3, "U W3 b", "x", YBATH, 4.55, 3.65, U)], coll=U)
@@ -477,9 +484,27 @@ SLOPES = {
 }
 for name, pts in SLOPES.items():
     solid(name, pts, (0, 0, -0.1), ROOF, R)
-for p0, p1 in ((e(EX0, EY0), RIDGE_W), (e(EX0, EY1), RIDGE_W), (e(EX1, EY1), RIDGE_E), (e(EX1, EY0), RIDGE_E),
-               (RIDGE_W, RIDGE_E), ((GXM, GY0, ZG), (GXM, GYV, ZG))):
-    bar("Ridge cap", p0, p1, 0.2, 0.1, RIDGE, R)
+
+
+def ridge_cap(p0, p1, radius=0.12, length=0.42, steps=16):
+    """Half-round ridge tiles from p0 (lower end) to p1, each lapping over the one below."""
+    p0, p1 = Vector(p0), Vector(p1)
+    run = p1 - p0
+    side = run.cross(Vector((0, 0, 1))).normalized()
+    up = side.cross(run).normalized()
+    angles = [math.radians(-105 + 210 * k / steps) for k in range(steps + 1)]
+    profile = [side * (radius * math.sin(a)) + up * (radius * math.cos(a) - 0.045) for a in angles]
+    count = max(1, round(run.length / length))
+    for i in range(count):
+        a = p0 + run * (i / count) + up * 0.02          # lifted lower end
+        b = p0 + run * ((i + 1) / count)
+        solid("Ridge cap", [a + o for o in profile], b - a, RIDGE, R)
+
+
+RIDGE_LINES = ((e(EX0, EY0), RIDGE_W), (e(EX0, EY1), RIDGE_W), (e(EX1, EY1), RIDGE_E), (e(EX1, EY0), RIDGE_E),
+               (RIDGE_W, RIDGE_E), ((GXM, GY0, ZG), (GXM, GYV, ZG)))
+for p0, p1 in RIDGE_LINES:
+    ridge_cap(p0, p1)
 EAVES = [e(GX0, GY0), e(GX0, EY0), e(EX0, EY0), e(EX0, EY1), e(2.6, EY1), (2.6, BY1, ZT), (5.6, BY1, ZT),
          e(5.6, EY1), e(EX1, EY1), e(EX1, EY0), e(GX1, EY0), e(GX1, GY0), (GXM, GY0, ZG), e(GX0, GY0)]
 for p0, p1 in zip(EAVES, EAVES[1:]):

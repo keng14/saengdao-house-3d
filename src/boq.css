@@ -1,0 +1,55 @@
+@import './theme.css';
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: 15px/1.6 'Noto Sans Thai', 'Leelawadee UI', system-ui, sans-serif;
+  color: var(--text);
+  background: var(--solid);
+}
+header, main { max-width: 1200px; margin: 0 auto; padding: 16px; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+h1, p { margin: 0; }
+h1 { font-size: 22px; line-height: 1.4; }
+header p { color: var(--text-2); font-size: 14px; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; }
+button, .button {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; font: inherit; color: inherit;
+  background: var(--solid); border: 1px solid var(--border); border-radius: 10px; cursor: pointer; text-decoration: none;
+}
+button:hover, .button:hover { border-color: var(--primary); }
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+.note { padding: 12px 16px; border-radius: 12px; background: var(--muted); font-size: 14px; }
+.note p + p { margin-top: 4px; color: var(--text-2); }
+#status { margin: 12px 0 0; }
+#status:empty { display: none; }
+
+.scroll { margin-top: 16px; overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
+table { width: 100%; min-width: 840px; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 6px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+thead th { background: var(--muted); font-size: 13px; white-space: nowrap; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.name { width: 30%; min-width: 200px; white-space: normal; }
+.name small { display: block; color: var(--text-2); font-size: 12px; }
+.group th { padding-top: 12px; color: var(--primary); font-size: 15px; }
+.subtotal th, .subtotal td { background: var(--muted); font-weight: 700; text-align: right; }
+input {
+  width: 84px; min-height: 36px; padding: 4px 8px; font: inherit; text-align: right;
+  color: var(--text); background: var(--solid); border: 1px solid var(--border); border-radius: 8px;
+}
+td:nth-child(5) input { width: 58px; }
+.total { margin-top: 16px; font-size: 20px; font-weight: 700; text-align: right; }
+
+@media print {
+  :root, :root[data-theme='dark'] { color-scheme: light; --solid: #fff; --muted: #eee; --text: #000; --text-2: #333; --border: #999; --primary: #000; }
+  @page { size: A4 landscape; margin: 10mm; }
+  nav { display: none; }
+  header, main { max-width: none; padding: 0; }
+  .scroll { overflow: visible; border: 0; }
+  table { min-width: 0; font-size: 11px; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  input { width: 70px; min-height: 0; padding: 0; border: 0; }
+  input::placeholder { color: transparent; }
+}

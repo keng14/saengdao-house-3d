@@ -38,17 +38,16 @@ git push -u origin main
 
 GitHub Pages ของบัญชีฟรีใช้ได้กับ repository แบบ public เท่านั้น
 
-## ที่มาของแบบ
-
-โมเดลสร้างจากแบบบ้าน "แสงดาว" โครงการแบบบ้านยิ้มเพื่อประชาชน กรุงเทพมหานคร
-โดยความอนุเคราะห์แบบจากบริษัท แลนดี้ โฮม (ประเทศไทย) จำกัด
-
 ## โครงสร้างโปรเจกต์
 
 | ที่ | หน้าที่ |
 |---|---|
 | `src/layers.js` | รายการเลเยอร์และมุมมองสำเร็จรูป (แก้ชื่อปุ่มที่นี่) |
 | `src/main.js` | ฉาก 3D และแผงควบคุม |
+| `boq.html`, `src/boq.js` | หน้า BOQ (กรอกราคา ส่งออก CSV พิมพ์) |
+| `tools/boq.py` | คำนวณปริมาณจากสคริปต์โมเดล ได้ `public/boq.json` (เพิ่มรายการที่นี่) ราคาประเมินอยู่ใน `PRICES` ไฟล์เดียวกัน |
+| `src/sectionCut.js` | รูปตัด: ตัดโมเดลและระบายผิวตัด (ตำแหน่งแนวตัดตั้งต้นอยู่ที่ `SECTIONS` ใน `layers.js`) |
+| `src/roofTiles.js` | ลายกระเบื้องหลังคา วาดด้วยโค้ด (ปรับขนาดแผ่นได้ที่ `TILE_W`, `COURSE`) |
 | `public/models/` | ไฟล์โมเดล `.glb` |
 | `blender/` | สคริปต์สร้างโมเดล |
 | `tools/export_web.py` | ส่งออก `.glb` ใหม่จากสคริปต์ |
@@ -61,4 +60,20 @@ GitHub Pages ของบัญชีฟรีใช้ได้กับ reposi
 & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --factory-startup --python-exit-code 1 --python tools/export_web.py
 ```
 
+เสาเข็มในโมเดลวาดยาว 5 ม. เพื่อให้หมุนดูง่าย (ตามแบบยาว 18 ม.) ปรับได้ที่ `PILE_SHOWN` ใน `blender/build_structure.py`
+
 โมเดลมีไว้เพื่อการแสดงผล ขนาดสำหรับก่อสร้างให้ดูจากแบบต้นฉบับ
+
+## ลิขสิทธิ์และข้อจำกัดความรับผิดชอบ (Copyright & Disclaimer)
+
+* ลิขสิทธิ์แบบแปลนบ้าน: ไฟล์แบบแปลนบ้านและเอกสารทางสถาปัตยกรรมบางส่วนในโปรเจกต์นี้ นำมาจากโครงการ "แบบบ้านยิ้มเพื่อประชาชน" จัดทำโดย สำนักการโยธา กรุงเทพมหานคร (Bangkok Metropolitan Administration - BMA) ซึ่งสงวนลิขสิทธิ์ตามกฎหมาย
+* วัตถุประสงค์การใช้งาน: การเผยแพร่ไฟล์เหล่านี้ใน Repository มีวัตถุประสงค์เพื่อการศึกษา การวิจัย และการพัฒนาต่อยอดทางเทคโนโลยีเท่านั้น ไม่อนุญาตให้นำไฟล์แบบแปลนไปจำหน่าย จ่ายแจกเพื่อการค้า หรือแสวงหากำไรในเชิงพาณิชย์ ผู้ที่ต้องการนำแบบไปใช้ในการก่อสร้างจริง สามารถดาวน์โหลดต้นฉบับและติดต่อขอรับคำปรึกษาได้โดยตรงที่สำนักการโยธา กรุงเทพมหานคร
+* ขอบเขตของซอฟต์แวร์: สัญญาอนุญาตของ Repository นี้ (License) ครอบคลุมเฉพาะส่วนของซอร์สโค้ด (Source Code) ที่ผู้พัฒนาเขียนขึ้นเองเท่านั้น ไม่ครอบคลุมถึงไฟล์แบบแปลนบ้านที่เป็นทรัพย์สินทางปัญญาของกรุงเทพมหานคร
+* ข้อจำกัดความรับผิดชอบ (Disclaimer): ผู้พัฒนาโปรเจกต์ไม่มีส่วนเกี่ยวข้องอย่างเป็นทางการกับกรุงเทพมหานคร และไม่รับผิดชอบต่อความคลาดเคลื่อนของข้อมูลหรือความเสียหายใดๆ ที่อาจเกิดขึ้นจากการนำไฟล์ใน Repository นี้ไปใช้อ้างอิงในการก่อสร้างจริง
+
+## Copyright & Disclaimer
+
+* Architectural Plans Attribution: Certain architectural drawings and house plans included in this repository originate from the "Baan Yim for People" (แบบบ้านยิ้มเพื่อประชาชน) initiative, created and copyrighted by the Department of Public Works, Bangkok Metropolitan Administration (BMA), Thailand.
+* Permitted Use: These files are included strictly for educational, research, and non-commercial software development purposes. Commercial distribution, resale, or monetization of the original architectural plans is strictly prohibited. For official construction use, please obtain the original documents directly from the BMA.
+* License Scope: The open-source license of this repository applies solely to the original source code written by the project contributors and does not extend to the architectural assets owned by the BMA.
+* Disclaimer: This project is not officially affiliated with, endorsed, or sponsored by the Bangkok Metropolitan Administration. The contributors assume no responsibility or liability for any errors, omissions, or damages resulting from the use of these plans for actual construction.

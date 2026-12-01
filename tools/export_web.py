@@ -2,12 +2,16 @@
 
     blender --background --factory-startup --python-exit-code 1 --python tools/export_web.py
 """
+import json
 import os
+import sys
 
 import bpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "public", "models")
+sys.path.insert(0, HERE)
+import boq  # noqa: E402
 
 
 def run(script):
@@ -57,7 +61,11 @@ def meshes(coll):
 
 
 # ---------------------------------------------------------------- house
-house = run("build_house.py")["COLL"]
+house_ns = run("build_house.py")
+house = house_ns["COLL"]
+grid = {r + n: (x, y) for r, y in zip("ABCD", (8.0, 5.0, 2.0, 0.0)) for n, x in zip("1234", (0.0, 3.0, 5.2, 8.2))
+        if r != "D" or n in "34"}
+architecture = boq.house_items(house_ns, grid)           # before the layers are merged
 upper_rail = lambda o: o.name.startswith(("Landing rail", "Landing baluster"))   # belongs to floor 2
 export("house.glb", [
     merge("house_site", meshes(house["Site"])),
@@ -69,7 +77,11 @@ export("house.glb", [
 # ---------------------------------------------------------------- structure and rebar
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o, do_unlink=True)
-S = run("build_rebar.py")["COLL"]
+rebar_ns = run("build_rebar.py")
+S = rebar_ns["COLL"]
+structure = boq.structure_items(rebar_ns)
+with open(os.path.join(HERE, "..", "public", "boq.json"), "w", encoding="utf-8") as f:
+    json.dump(structure + architecture, f, ensure_ascii=False, indent=1)
 first = lambda z: z < 3.651                      # floor 1 / floor 2 split for columns
 second = lambda z: z >= 3.651
 
