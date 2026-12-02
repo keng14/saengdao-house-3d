@@ -501,7 +501,9 @@ def ridge_cap(p0, p1, radius=0.12, length=0.42, steps=16):
         solid("Ridge cap", [a + o for o in profile], b - a, RIDGE, R)
 
 
-RIDGE_LINES = ((e(EX0, EY0), RIDGE_W), (e(EX0, EY1), RIDGE_W), (e(EX1, EY1), RIDGE_E), (e(EX1, EY0), RIDGE_E),
+RIDGE_LINES = ((e(EX0, EY0), RIDGE_W), (e(EX0, EY1), RIDGE_W), (e(EX1, EY1), RIDGE_E),
+               # front-right hip: only the 8 tiles at the ridge (8 of 15), the lower half is left bare on request
+               (tuple(a + (b - a) * 7 / 15 for a, b in zip(e(EX1, EY0), RIDGE_E)), RIDGE_E),
                (RIDGE_W, RIDGE_E), ((GXM, GY0, ZG), (GXM, GYV, ZG)))
 for p0, p1 in RIDGE_LINES:
     ridge_cap(p0, p1)
