@@ -5,11 +5,12 @@ import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer
 import { CONCRETE, ELEVATIONS, MODELS, NIGHT_LAMPS, PLANS, REBAR_FILE, SECTIONS, crosses } from './layers.js';
 import { applyRoofTiles } from './roofTiles.js';
 import { createSectionCut } from './sectionCut.js';
+import { apply, getLang, setLang, tr } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const view = $('view');
 const panel = $('panel');
-const phone = matchMedia('(max-width: 700px)');
+const phone = matchMedia('(max-width: 820px)')  // phones and tablets in portrait: bottom sheet;
 
 // ---------------------------------------------------------------- scene
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true }); // stencil: section fill
@@ -74,14 +75,14 @@ function setOrbit(on) {
     controls.update((time - (lastFrame ?? time)) / 1000);
     lastFrame = time;
   } : null);
-  const label = on ? 'หยุดหมุนรอบอาคาร' : 'หมุนรอบอาคาร';
+  const label = tr(on ? 'หยุดหมุนรอบอาคาร' : 'หมุนรอบอาคาร');
   Object.assign($('orbit'), { ariaPressed: String(on), ariaLabel: label, title: label });
 }
 
 const rooms = MODELS.house.rooms.map((room) => {
   const el = document.createElement('div');
   el.className = 'room';
-  el.textContent = room.name;
+  el.textContent = tr(room.name);
   const label = new CSS2DObject(el);
   const [x, y, level] = room.at;
   label.position.set(x, level + 1, -y); // Blender z-up to glTF y-up, 1 m above the floor
@@ -310,12 +311,12 @@ async function refresh(direction) {
   buildPanel();
   resize();
   applyVisibility();
-  showStatus('กำลังโหลดโมเดล…', true);
+  showStatus(tr('กำลังโหลดโมเดล…'), true);
   try {
     await Promise.all(needed());
   } catch (error) {
     console.error(error);
-    if (mine === request) showStatus('โหลดโมเดลไม่สำเร็จ กดปุ่มเลือกโมเดลอีกครั้งเพื่อลองใหม่');
+    if (mine === request) showStatus(tr('โหลดโมเดลไม่สำเร็จ กดปุ่มเลือกโมเดลอีกครั้งเพื่อลองใหม่'));
     return;
   }
   if (mine !== request) return; // a newer choice is already loading
@@ -353,13 +354,13 @@ function setShown(layers, on) {
 }
 
 const layerRow = (layer) => element('label', { className: 'check' },
-  checkbox(layer.id, state.shown[state.model].has(layer.id), (on) => setShown([layer], on)), layer.label);
+  checkbox(layer.id, state.shown[state.model].has(layer.id), (on) => setShown([layer], on)), tr(layer.label));
 
 function layerGroup(name, layers) {
   const on = layers.filter((l) => state.shown[state.model].has(l.id)).length;
   const all = checkbox(`all-${name}`, on === layers.length, (checked) => setShown(layers, checked));
   all.indeterminate = on > 0 && on < layers.length;
-  all.setAttribute('aria-label', `แสดงทั้งกลุ่ม ${name}`);
+  all.setAttribute('aria-label', `${tr('แสดงทั้งกลุ่ม')} ${tr(name)}`);
   const open = state.openGroups.has(name);
   const toggle = element('button', {
     type: 'button',
@@ -368,7 +369,7 @@ function layerGroup(name, layers) {
       state.openGroups[open ? 'delete' : 'add'](name);
       buildPanel();
     },
-  }, name, element('small', {}, `${on}/${layers.length}`));
+  }, tr(name), element('small', {}, `${on}/${layers.length}`));
   toggle.dataset.key = `open-${name}`;
   toggle.setAttribute('aria-expanded', open);
   return element('div', { className: 'group' },
@@ -381,30 +382,30 @@ function buildPanel() {
   const model = MODELS[key];
   const focused = document.activeElement?.dataset.key;
 
-  $('tabs').replaceChildren(...Object.entries(MODELS).map(([k, m]) => button(`tab-${k}`, m.label, k === key, () => {
+  $('tabs').replaceChildren(...Object.entries(MODELS).map(([k, m]) => button(`tab-${k}`, tr(m.label), k === key, () => {
     state.model = k;
     refresh(currentDirection());
   })));
-  $('presets').replaceChildren(...model.presets.map((p, i) => button(`preset-${i}`, p.label, state.preset[key] === i, () => {
+  $('presets').replaceChildren(...model.presets.map((p, i) => button(`preset-${i}`, tr(p.label), state.preset[key] === i, () => {
     closeDrawing();
     state.preset[key] = i;
     state.shown[key] = new Set(p.show);
     refresh(p.view);
   })));
   const { drawing } = state;
-  $('plans').replaceChildren(...PLANS.map((p, i) => button(`plan-${i}`, p.label, drawing?.plan === i, () => openDrawing({ plan: i }))));
+  $('plans').replaceChildren(...PLANS.map((p, i) => button(`plan-${i}`, tr(p.label), drawing?.plan === i, () => openDrawing({ plan: i }))));
   $('plans-box').hidden = key !== 'house';
   $('elevations').replaceChildren(...ELEVATIONS.map((e, i) =>
-    button(`elevation-${i}`, e.label, drawing?.elevation === i, () => openDrawing({ elevation: i }))));
+    button(`elevation-${i}`, tr(e.label), drawing?.elevation === i, () => openDrawing({ elevation: i }))));
   $('sections').replaceChildren(...Object.entries(SECTIONS).map(([id, s]) =>
     button(`section-${id}`, s.label, drawing?.section === id, () => openDrawing({ section: id, at: s.at }))));
   const section = SECTIONS[drawing?.section];
   $('cut-box').hidden = !section;
   $('section-mode').replaceChildren(...[['mode-3d', 'ตัด 3 มิติ', true], ['mode-2d', 'รูปตัด 2 มิติ', false]]
-    .map(([id, label, on]) => button(id, label, state.section3d === on, () => setSection3d(on))));
+    .map(([id, label, on]) => button(id, tr(label), state.section3d === on, () => setSection3d(on))));
   if (section) {
     Object.assign($('cut'), { min: section.min, max: section.max, value: drawing.at });
-    $('cut-value').textContent = `${drawing.at.toFixed(1)} ม.`;
+    $('cut-value').textContent = `${drawing.at.toFixed(1)} ${tr('ม.')}`;
   }
   const groups = [...new Set(model.layers.map((l) => l.group))];
   $('layers').replaceChildren(...groups.flatMap((name) => {
@@ -421,7 +422,7 @@ function buildPanel() {
 
 function setPanel(open) {
   panel.classList.toggle('closed', !open);
-  const label = open ? 'ย่อแผงควบคุม' : 'ขยายแผงควบคุม';
+  const label = tr(open ? 'ย่อแผงควบคุม' : 'ขยายแผงควบคุม');
   Object.assign($('collapse'), { ariaExpanded: String(open), ariaLabel: label, title: label });
 }
 
@@ -429,7 +430,7 @@ function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   night = theme === 'dark';
   applyNight();
-  const label = theme === 'dark' ? 'เปลี่ยนเป็นธีมสว่าง' : 'เปลี่ยนเป็นธีมมืด';
+  const label = tr(theme === 'dark' ? 'เปลี่ยนเป็นธีมสว่าง' : 'เปลี่ยนเป็นธีมมืด');
   Object.assign($('theme'), { ariaLabel: label, title: label });
 }
 
@@ -448,7 +449,7 @@ $('orbit').addEventListener('click', () => {
 });
 $('cut').addEventListener('input', (event) => {
   state.drawing.at = Number(event.target.value);
-  $('cut-value').textContent = `${state.drawing.at.toFixed(1)} ม.`;
+  $('cut-value').textContent = `${state.drawing.at.toFixed(1)} ${tr('ม.')}`;
   applyVisibility(); // moves the cut; the camera stays
 });
 $('collapse').addEventListener('click', () => setPanel(panel.classList.contains('closed')));
@@ -462,8 +463,49 @@ $('theme').addEventListener('click', () => {
 $('about').addEventListener('click', () => $('cover').showModal());
 phone.addEventListener('change', () => setPanel(!phone.matches));
 
+// ---------------------------------------------------------------- language, welcome and how-to
+// everything the language touches is rebuilt from the Thai source text through tr()
+function relabel() {
+  $('lang').firstElementChild.textContent = getLang() === 'th' ? 'EN' : 'ไทย'; // the language you would switch to
+  for (const { label, name } of rooms) label.element.textContent = tr(name);
+  setOrbit(controls.autoRotate);
+  setPanel(!panel.classList.contains('closed'));
+  setTheme(document.documentElement.dataset.theme);
+  buildPanel();
+  if (state.drawing?.section) $('cut-value').textContent = `${state.drawing.at.toFixed(1)} ${tr('ม.')}`;
+  render();
+}
+function chooseLang(next) {
+  setLang(next);
+  relabel();
+}
+$('lang').addEventListener('click', () => chooseLang(getLang() === 'th' ? 'en' : 'th'));
+
+const welcome = $('welcome');
+function showWelcome(step) {
+  $('step-lang').hidden = step !== 1;
+  $('step-help').hidden = step !== 2;
+  for (const b of welcome.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', b.dataset.lang === getLang());
+  welcome.showModal();
+}
+welcome.addEventListener('click', (event) => {
+  const choice = event.target.closest('[data-lang]');
+  if (!choice) return;
+  chooseLang(choice.dataset.lang);
+  showWelcome(2);
+});
+$('back').addEventListener('click', () => showWelcome(1));
+$('howto').addEventListener('click', () => { $('cover').close(); showWelcome(2); });
+welcome.addEventListener('close', () => {
+  try { sessionStorage.setItem('welcomed', '1'); } catch {} // asked once per visit, not on every return from the BOQ page
+});
+
+apply();
 setTheme(document.documentElement.dataset.theme);
 setOrbit(false);
 setPanel(!phone.matches); // phones start with the sheet folded so the model is visible
-$('cover').showModal();
+$('lang').firstElementChild.textContent = getLang() === 'th' ? 'EN' : 'ไทย';
+let welcomed = false;
+try { welcomed = sessionStorage.getItem('welcomed') === '1'; } catch {}
+if (!welcomed) showWelcome(1);
 refresh(currentDirection());

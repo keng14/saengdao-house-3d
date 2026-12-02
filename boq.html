@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>BOQ บ้านแสงดาว</title>
+    <title data-t>BOQ บ้านแสงดาว</title>
     <link rel="icon" href="data:," />
     <script>
       let saved;
@@ -19,21 +19,22 @@
   <body>
     <header>
       <div>
-        <h1>บัญชีแสดงปริมาณงานและราคา (BOQ)</h1>
-        <p>บ้านแสงดาว · บ้านพักอาศัย 2 ชั้น</p>
+        <h1 data-t>บัญชีแสดงปริมาณงานและราคา (BOQ)</h1>
+        <p data-t>บ้านแสงดาว · บ้านพักอาศัย 2 ชั้น</p>
       </div>
       <nav>
-        <a class="button" href="./">← โมเดล 3D</a>
-        <button type="button" id="csv">ส่งออก CSV</button>
-        <button type="button" id="print">พิมพ์</button>
-        <button type="button" id="clear">ล้างราคาที่กรอก</button>
+        <a class="button" href="./" data-t>← โมเดล 3D</a>
+        <button type="button" id="csv" data-t>ส่งออก CSV</button>
+        <button type="button" id="print" data-t>พิมพ์</button>
+        <button type="button" id="clear" data-t>ล้างราคาที่กรอก</button>
+        <button type="button" id="lang" data-ta="aria-label,title" aria-label="เปลี่ยนภาษา" title="เปลี่ยนภาษา"></button>
       </nav>
     </header>
 
     <main>
-      <section class="note" aria-label="ข้อควรทราบ">
-        <p><strong>ปริมาณเป็นค่าประมาณสุทธิจากโมเดล</strong> ราคาค่าวัสดุและค่าแรงเป็น<strong>ราคาประเมินเบื้องต้น</strong> (ไม่รวม VAT) ใช้ราคาวัสดุกรุงเทพฯ ของ yotathai สิงหาคม 2569 และค่าแรงจากกรมบัญชีกลางบางรายการ ส่วนที่เหลือเป็นประมาณการ แก้ได้ทุกช่อง ระบบคำนวณให้และจำไว้ในเบราว์เซอร์นี้ ก่อนใช้เสนอราคาให้ตรวจกับร้านค้าและช่างในพื้นที่</p>
-        <p>ยังไม่รวม: งานดินและขุด งานไฟฟ้า ประปา สุขาภิบาล สุขภัณฑ์ ฝ้าเพดาน ราวกันตก บัวปูนปั้น ผิวบันได น็อต ลวด ตะปู ค่าดำเนินการ กำไร และภาษี (Factor F) ตรวจกับแบบก่อสร้างก่อนใช้เสนอราคา</p>
+      <section class="note" data-ta="aria-label" aria-label="ข้อควรทราบ">
+        <p><strong data-t>ปริมาณเป็นค่าประมาณสุทธิจากโมเดล</strong> <span data-t>ราคาค่าวัสดุและค่าแรงเป็น</span><strong data-t>ราคาประเมินเบื้องต้น</strong> <span data-t>(ไม่รวม VAT) ใช้ราคาวัสดุกรุงเทพฯ ของ yotathai สิงหาคม 2569 และค่าแรงจากกรมบัญชีกลางบางรายการ ส่วนที่เหลือเป็นประมาณการ แก้ได้ทุกช่อง ระบบคำนวณให้และจำไว้ในเบราว์เซอร์นี้ ก่อนใช้เสนอราคาให้ตรวจกับร้านค้าและช่างในพื้นที่</span></p>
+        <p data-t>ยังไม่รวม: งานดินและขุด งานไฟฟ้า ประปา สุขาภิบาล สุขภัณฑ์ ฝ้าเพดาน ราวกันตก บัวปูนปั้น ผิวบันได น็อต ลวด ตะปู ค่าดำเนินการ กำไร และภาษี (Factor F) ตรวจกับแบบก่อสร้างก่อนใช้เสนอราคา</p>
       </section>
 
       <p id="status" role="status">กำลังโหลดรายการ…</p>
@@ -42,20 +43,20 @@
         <table>
           <thead>
             <tr>
-              <th scope="col">ลำดับ</th>
-              <th scope="col">รายการ</th>
-              <th scope="col">หน่วย</th>
-              <th scope="col" class="num">ปริมาณ</th>
-              <th scope="col" class="num">เผื่อ %</th>
-              <th scope="col" class="num">รวมปริมาณ</th>
-              <th scope="col" class="num">ค่าวัสดุ/หน่วย</th>
-              <th scope="col" class="num">ค่าแรง/หน่วย</th>
-              <th scope="col" class="num">รวมเงิน (บาท)</th>
+              <th scope="col" data-t>ลำดับ</th>
+              <th scope="col" data-t>รายการ</th>
+              <th scope="col" data-t>หน่วย</th>
+              <th scope="col" class="num" data-t>ปริมาณ</th>
+              <th scope="col" class="num" data-t>เผื่อ %</th>
+              <th scope="col" class="num" data-t>รวมปริมาณ</th>
+              <th scope="col" class="num" data-t>ค่าวัสดุ/หน่วย</th>
+              <th scope="col" class="num" data-t>ค่าแรง/หน่วย</th>
+              <th scope="col" class="num" data-t>รวมเงิน (บาท)</th>
             </tr>
           </thead>
         </table>
       </div>
-      <p class="total">รวมทั้งสิ้น <output id="total">0.00</output> บาท</p>
+      <p class="total"><span data-t>รวมทั้งสิ้น</span> <output id="total">0.00</output> <span data-t>บาท</span></p>
     </main>
 
     <script type="module" src="/src/boq.js"></script>

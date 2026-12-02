@@ -14,14 +14,14 @@ export const sum = (items, entries) => items.reduce((total, i) => total + line(i
 const cell = (v) => `"${String(v).replaceAll('"', '""')}"`;
 
 /** UTF-8 CSV with a byte-order mark so Excel reads the Thai text. */
-export function toCsv(items, entries) {
-  const rows = [['หมวด', 'รายการ', 'หน่วย', 'ปริมาณ', 'เผื่อ %', 'รวมปริมาณ', 'ค่าวัสดุ/หน่วย', 'ค่าแรง/หน่วย', 'รวมเงิน', 'ที่มา', 'ที่มาราคา']];
+export function toCsv(items, entries, t = (text) => text) { // t translates Thai text for the chosen language
+  const rows = [['หมวด', 'รายการ', 'หน่วย', 'ปริมาณ', 'เผื่อ %', 'รวมปริมาณ', 'ค่าวัสดุ/หน่วย', 'ค่าแรง/หน่วย', 'รวมเงิน', 'ที่มา', 'ที่มาราคา'].map(t)];
   for (const i of items) {
     const e = entries[i.id] ?? {};
     const { quantity, amount } = line(i, e);
-    rows.push([i.group, i.name, i.unit, i.qty, number(e.waste), quantity.toFixed(3), number(e.material ?? i.material),
-      number(e.labour ?? i.labour), amount.toFixed(2), i.basis, i.priceNote ?? '']);
+    rows.push([t(i.group), t(i.name), t(i.unit), i.qty, number(e.waste), quantity.toFixed(3), number(e.material ?? i.material),
+      number(e.labour ?? i.labour), amount.toFixed(2), t(i.basis), t(i.priceNote ?? '')]);
   }
-  rows.push(['', 'รวมทั้งสิ้น', '', '', '', '', '', '', sum(items, entries).toFixed(2), '', '']);
+  rows.push(['', t('รวมทั้งสิ้น'), '', '', '', '', '', '', sum(items, entries).toFixed(2), '', '']);
   return `﻿${rows.map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
 }
