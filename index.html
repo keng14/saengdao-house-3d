@@ -5,7 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" data-ta="content" content="โมเดล 3D บ้านแสงดาว 2 ชั้น ดูได้ทั้งตัวบ้าน โครงสร้าง และเหล็กเสริม" />
     <title data-t>บ้านแสงดาว 3D</title>
-    <link rel="icon" href="data:," />
+    <link rel="icon" href="./icon-192.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#0f766e" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
     <script>
       // set the theme before the first paint
       let saved;
@@ -39,7 +42,8 @@
       </div>
 
       <div class="more" id="panel-body">
-        <div id="drawings">
+        <details id="drawings" class="fold" open>
+          <summary data-t>แปลน รูปด้าน และรูปตัด</summary>
           <div id="plans-box">
             <h2 id="plans-title" data-t>แปลน</h2>
             <div id="plans" class="chips" role="group" aria-labelledby="plans-title"></div>
@@ -54,10 +58,33 @@
             <input type="range" id="cut" step="0.1" />
             <p class="hint" data-t>โหมด 3 มิติลากเพื่อหมุนดูได้ กด ↺ เพื่อกลับมุมตั้งต้น</p>
           </div>
-        </div>
+        </details>
+        <details id="display-fold" class="fold" open>
+          <summary data-t>การแสดงผล</summary>
         <div id="names-box" hidden>
           <label class="check switch"><input type="checkbox" id="names" role="switch" checked /> <span data-t>แสดงชื่อห้อง</span></label>
           <p class="hint" data-t>กดมุมมอง ชั้น 1 หรือ ชั้น 2 เพื่อเห็นชื่อห้องภายใน</p>
+        </div>
+        <details id="color-box" class="fold" hidden open>
+          <summary data-t>สีและวัสดุหลังคา ผนัง</summary>
+          <p class="group-title" data-t>สีหลังคา</p>
+          <div class="swatches" id="roof-colors" role="group" data-ta="aria-label" aria-label="สีหลังคา"></div>
+          <p class="group-title" data-t>ชนิดกระเบื้องหลังคา</p>
+          <div class="chips" id="tile-types" role="group" data-ta="aria-label" aria-label="ชนิดกระเบื้องหลังคา"></div>
+          <p class="hint" data-t>เปลี่ยนเฉพาะลายในภาพ ปริมาณและราคาใน BOQ ไม่เปลี่ยน</p>
+          <p class="group-title" data-t>สีผนังภายนอก ชั้น 1</p>
+          <div class="swatches" id="wall1-colors" role="group" data-ta="aria-label" aria-label="สีผนังภายนอก ชั้น 1"></div>
+          <p class="group-title" data-t>สีผนังภายนอก ชั้น 2</p>
+          <div class="swatches" id="wall2-colors" role="group" data-ta="aria-label" aria-label="สีผนังภายนอก ชั้น 2"></div>
+          <p class="group-title" data-t>สีบัวและขอบ</p>
+          <div class="swatches" id="trim-colors" role="group" data-ta="aria-label" aria-label="สีบัวและขอบ"></div>
+        </details>
+        <div id="dims-box" hidden>
+          <label class="check switch"><input type="checkbox" id="dims" role="switch" /> <span data-t>แสดงขนาด (เมตร)</span></label>
+        </div>
+        <div id="gfx-box">
+          <label class="check switch"><input type="checkbox" id="lowgfx" role="switch" /> <span data-t>โหมดเครื่องช้า (ลดเงาและเอฟเฟกต์)</span></label>
+          <p class="hint" data-t>เปิดถ้าหมุนโมเดลแล้วกระตุก</p>
         </div>
         <div id="rebar-box" hidden>
           <label class="check switch"><input type="checkbox" id="rebar" role="switch" /> <span data-t>แสดงเหล็กเสริม</span></label>
@@ -71,8 +98,21 @@
           </ul>
         </div>
 
-        <h2 data-t>เปิด / ปิดส่วนต่าง ๆ</h2>
-        <div id="layers"></div>
+        </details>
+
+        <details id="layers-fold" class="fold" open>
+          <summary data-t>เปิด / ปิดส่วนต่าง ๆ</summary>
+          <div id="layers"></div>
+        </details>
+
+        <details id="share-fold" class="fold" open>
+          <summary data-t>บันทึกและติดตั้ง</summary>
+          <div class="chips">
+            <button type="button" id="shot" data-t>บันทึกภาพหน้าจอ</button>
+            <button type="button" id="install" hidden data-t>ติดตั้งเป็นแอป</button>
+          </div>
+          <p class="hint" data-t>iPhone: กดปุ่มแชร์ของ Safari แล้วเลือก เพิ่มไปยังหน้าจอโฮม</p>
+        </details>
         <p class="hint" data-t>ลาก = หมุน · คลิกขวาลาก = เลื่อน · ล้อเมาส์ / สองนิ้ว = ซูม</p>
       </div>
     </aside>
@@ -81,7 +121,7 @@
       <button type="button" id="orbit" class="icon">
         <svg viewBox="0 0 24 24" aria-hidden="true" class="play"><path d="M8 5.5v13l10-6.5Z" /></svg>
         <svg viewBox="0 0 24 24" aria-hidden="true" class="pause"><path d="M9 5v14M15 5v14" /></svg>
-        <span aria-hidden="true" data-t>หมุน</span>
+        <span aria-hidden="true" data-t>หมุนอัตโนมัติ</span>
       </button>
       <button type="button" id="reset" class="icon" data-ta="aria-label,title" aria-label="จัดมุมกล้องใหม่" title="จัดมุมกล้องใหม่">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
@@ -118,6 +158,7 @@
         <button type="button" id="howto" class="secondary" data-t>วิธีใช้งานและภาษา</button>
       </form>
       <p class="hint" data-t>แบบโดยความอนุเคราะห์จากบริษัท แลนดี้ โฮม (ประเทศไทย) จำกัด · โมเดลเพื่อการแสดงผล ไม่ใช้แทนแบบก่อสร้าง</p>
+      <p class="hint" data-t>แบบบ้านยิ้มเป็นลิขสิทธิ์ของเจ้าของแบบ เว็บนี้เป็นโมเดลแสดงผลที่จัดทำขึ้นเอง ไม่ใช่ผลงานหรือเว็บไซต์ทางการของเจ้าของแบบ</p>
     </dialog>
 
     <dialog id="welcome" aria-labelledby="welcome-title">

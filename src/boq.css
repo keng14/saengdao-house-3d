@@ -62,3 +62,9 @@ td:nth-child(5) input { width: 58px; }
   input { width: 70px; min-height: 0; padding: 0; border: 0; }
   input::placeholder { color: transparent; }
 }
+
+.fold-btn { min-height: 36px; padding: 0 4px; border: 0; background: none; color: inherit; font-weight: 700; text-align: left; }
+.fold-btn::after { content: ' ▾'; }
+.fold-btn[aria-expanded='false']::after { content: ' ▸'; }
+tbody.folded tr:not(.group) { display: none; }
+@media print { tbody.folded tr:not(.group) { display: table-row; } .fold-btn::after { content: ''; } }

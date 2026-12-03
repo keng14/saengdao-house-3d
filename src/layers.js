@@ -21,7 +21,7 @@ export const MODELS = {
     // room names from the floor plans. at = [x grid 1→4, y grid D→A, floor level] in metres, as in blender/.
     // outside: also readable from the front of the closed house
     rooms: [
-      { name: 'ที่จอดรถ', at: [1.5, 1.8, 0.12], span: [0, 3, -0.6, 5], layer: 'house_floor1', outside: true },
+      { name: 'ที่จอดรถ', at: [1.5, 1.8, 0.12], span: [0, 3, -0.6, 5], layer: 'house_floor1', outside: true, cars: 1 },
       { name: 'เฉลียง', at: [6.7, 0.9, 0.4], span: [5.2, 8.2, -0.1, 2], layer: 'house_floor1', outside: true },
       { name: 'ห้องรับแขก', at: [6.7, 3.5, 0.5], span: [5.2, 8.2, 2, 5], layer: 'house_floor1' },
       { name: 'ห้องอาหาร', at: [6.7, 6.6, 0.5], span: [5.2, 8.2, 5, 8], layer: 'house_floor1' },

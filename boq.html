@@ -4,7 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title data-t>BOQ บ้านแสงดาว</title>
-    <link rel="icon" href="data:," />
+    <link rel="icon" href="./icon-192.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#0f766e" />
     <script>
       let saved;
       try { saved = localStorage.getItem('theme'); } catch {}
@@ -25,7 +27,7 @@
       <nav>
         <a class="button" href="./" data-t>← โมเดล 3D</a>
         <button type="button" id="csv" data-t>ส่งออก CSV</button>
-        <button type="button" id="print" data-t>พิมพ์</button>
+        <button type="button" id="print" data-t>พิมพ์ / บันทึกเป็น PDF</button>
         <button type="button" id="clear" data-t>ล้างราคาที่กรอก</button>
         <button type="button" id="lang" data-ta="aria-label,title" aria-label="เปลี่ยนภาษา" title="เปลี่ยนภาษา"></button>
       </nav>

@@ -35,7 +35,9 @@ function build(items) {
   let n = 0;
   for (const [group, rows] of groups) {
     const body = element('tbody', {}, element('tr', { className: 'group' },
-      element('th', { colSpan: 9, scope: 'colgroup' }, tr(group))));
+      element('th', { colSpan: 9, scope: 'colgroup' },
+        element('button', { type: 'button', className: 'fold-btn', ariaExpanded: 'true',
+          onclick: (e) => { const folded = body.classList.toggle('folded'); e.currentTarget.ariaExpanded = String(!folded); } }, tr(group)))));
     for (const item of rows) {
       const quantity = element('td', { className: 'num' });
       const total = element('td', { className: 'num' });

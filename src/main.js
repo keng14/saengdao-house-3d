@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { CONCRETE, ELEVATIONS, MODELS, NIGHT_LAMPS, PLANS, REBAR_FILE, SECTIONS, crosses } from './layers.js';
-import { applyRoofTiles } from './roofTiles.js';
+import { applyRoofTiles, setTileType } from './roofTiles.js';
+import { CAR_ICON, buildBay, buildCar } from './car.js';
 import { createSectionCut } from './sectionCut.js';
 import { apply, getLang, setLang, tr } from './i18n.js';
 
@@ -15,21 +17,40 @@ const phone = matchMedia('(max-width: 820px)')  // phones and tablets in portrai
 // ---------------------------------------------------------------- scene
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true }); // stencil: section fill
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; // soft shadows from the sun onto the house and ground
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.NeutralToneMapping; // keeps brick and roof colours closer to the model
+
 view.append(renderer.domElement);
 const labelRenderer = new CSS2DRenderer(); // room names as HTML over the canvas
 labelRenderer.domElement.className = 'labels';
 view.append(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
-const hemi = new THREE.HemisphereLight(0xffffff, 0x6b6f66, 1.8);
+// soft image-based fill so faces turned away from the sun keep their shape instead of going flat grey
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.35;
+const hemi = new THREE.HemisphereLight(0xeaf2ff, 0x5d6650, 0.6); // cool sky, grass-tinted bounce
 scene.add(hemi);
 const suns = [];
-for (const [x, y, z, power] of [[6, 10, 8, 1.8], [-8, 5, -4, 0.6]]) {
-  const sun = new THREE.DirectionalLight(0xffffff, power);
+const SUN = [2.8, 0.5];
+for (const [x, y, z, power, color] of [[-7, 10, 6, SUN[0], 0xfff1dc], [8, 5, -4, SUN[1], 0xd8e4ff]]) {
+  const sun = new THREE.DirectionalLight(color, power); // warm key sun, cool fill from the opposite side
   sun.position.set(x, y, z);
+  sun.castShadow = x < 0; // one shadow-casting sun is enough and keeps the phone GPU budget
+  if (sun.castShadow) {
+    const s = sun.shadow;
+    s.mapSize.set(2048, 2048);
+    s.camera.left = -10; s.camera.right = 10; s.camera.top = 10; s.camera.bottom = -10; // tight around the house = sharper shadow edges
+    s.camera.near = 0.5; s.camera.far = 60;
+    s.bias = -0.0003; s.normalBias = 0.025; s.radius = 2;
+  }
   suns.push(sun);
   scene.add(sun);
 }
+const car = buildCar();
+const bay = buildBay();
+scene.add(car, bay);
 // night (dark theme): warm lamps in the rooms that are lit and glowing windows; off in day
 const lamps = MODELS.house.rooms.filter((r) => NIGHT_LAMPS.includes(r.name)).map((r) => {
   const lamp = new THREE.PointLight(0xffc98a, 0, 10, 1.5);
@@ -39,8 +60,9 @@ const lamps = MODELS.house.rooms.filter((r) => NIGHT_LAMPS.includes(r.name)).map
 });
 let night = false;
 function applyNight() {
-  hemi.intensity = night ? 0.4 : 1.8;
-  suns.forEach((sun, i) => { sun.intensity = night ? 0.1 : [1.8, 0.6][i]; });
+  hemi.intensity = night ? 0.3 : 0.6;
+  scene.environmentIntensity = night ? 0.08 : 0.35;
+  suns.forEach((sun, i) => { sun.intensity = night ? 0.1 : SUN[i]; });
   for (const lamp of lamps) lamp.intensity = night ? 7 : 0;
   for (const mesh of Object.values(meshes)) {
     mesh.traverse((o) => {
@@ -79,17 +101,156 @@ function setOrbit(on) {
   Object.assign($('orbit'), { ariaPressed: String(on), ariaLabel: label, title: label });
 }
 
+// state is declared early because the room labels read it when they are first drawn
+const state = {
+  model: 'house',
+  rebar: false,
+  names: true,
+  dims: false,
+  lowGfx: false,
+  preset: { house: 0, structure: 0 }, // null once the user changes a checkbox
+  shown: Object.fromEntries(Object.entries(MODELS).map(([k, m]) => [k, new Set(m.presets[0].show)])),
+  openGroups: new Set(),
+  drawing: null, // { elevation: index } or { section: 'A' | 'B', at }; null = free 3D view
+  section3d: true, // sections open as a 3D cutaway; false = flat drawing
+};
+const roomSize = ({ span: [x0, x1, y0, y1] }) => `${(x1 - x0).toFixed(1)} × ${(y1 - y0).toFixed(1)} ${tr('ม.')}`;
+const roomText = (room) => [tr(room.name), room.cars && tr(`${room.cars} คัน`), state.dims && roomSize(room)]
+  .filter(Boolean).join(' · ');
+const paintRoom = (room) => { // name text, plus the car symbol where the room parks cars
+  const el = room.label.element;
+  el.textContent = roomText(room);
+  if (room.cars) el.insertAdjacentHTML('afterbegin', CAR_ICON);
+};
 const rooms = MODELS.house.rooms.map((room) => {
   const el = document.createElement('div');
   el.className = 'room';
-  el.textContent = tr(room.name);
   const label = new CSS2DObject(el);
   const [x, y, level] = room.at;
   label.position.set(x, level + 1, -y); // Blender z-up to glTF y-up, 1 m above the floor
   label.visible = false;
   scene.add(label);
-  return { ...room, label };
+  const item = { ...room, label };
+  paintRoom(item);
+  return item;
 });
+
+// colour choices: null keeps the colour from the model. Roof tiles are lit brighter in code (x1.35), so they get the same boost.
+const ROOF_COLORS = [['สีเดิม', null], ['เทาเข้ม', '#4a4f55'], ['น้ำตาลดิน', '#6b4a32'], ['เขียวเข้ม', '#3f5a4a']];
+const WALL_COLORS = [['สีเดิม', null], ['ขาว', '#f1efe8'], ['เทาอ่อน', '#c9c9c4'], ['เขียวเซจ', '#b9c4a8']];
+const TRIM_COLORS = [['สีเดิม', null], ['ขาว', '#f7f5ef'], ['เทาอ่อน', '#bdbdb8'], ['น้ำตาลดิน', '#6b4a32']];
+const paints = {}; // material name -> [{ material, original }]
+function collectPaints() {
+  const found = (root, name) => {
+    const list = [];
+    root?.traverse((o) => { for (const m of [o.material].flat()) if (m?.name === name) list.push(m); });
+    return list;
+  };
+  // the model shares one wall material across both floors; give floor 2 its own so they can differ
+  meshes.house_floor2?.traverse((o) => {
+    if (o.material?.name === 'Wall cream') o.material = o.material.clone();
+  });
+  paints.roof = [...found(meshes.house_roof, 'Roof tile'), ...found(meshes.house_roof, 'Roof ridge')];
+  paints.wall1 = found(meshes.house_floor1, 'Wall cream');
+  paints.wall2 = found(meshes.house_floor2, 'Wall cream');
+  paints.trim = ['house_roof', 'house_floor1', 'house_floor2'].flatMap((id) => found(meshes[id], 'Trim white'));
+  for (const kind of Object.keys(paints)) {
+    paints[kind] = [...new Set(paints[kind])].map((material) => ({ material, original: material.color.clone() }));
+  }
+}
+function paint(kind, hex) {
+  for (const { material, original } of paints[kind]) {
+    if (!hex) { material.color.copy(original); continue; }
+    material.color.set(hex);
+    if (material.name === 'Roof ridge') material.color.multiplyScalar(0.6);
+    if (material.map) material.color.multiplyScalar(1.35); // see applyRoofTiles
+  }
+  render();
+}
+function swatches(id, choices, kind) {
+  const box = $(id);
+  for (const [name, hex] of choices) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.ta = 'aria-label,title';
+    b.setAttribute('aria-label', name);
+    b.title = name;
+    b.setAttribute('aria-pressed', String(!hex));
+    // the original swatch shows the colour the model really has
+    b.style.setProperty('--c', hex ?? `#${paints[kind]?.[0]?.original.getHexString() ?? 'c0b090'}`);
+    b.addEventListener('click', () => {
+      for (const other of box.children) other.setAttribute('aria-pressed', String(other === b));
+      paint(kind, hex);
+    });
+    box.append(b);
+  }
+}
+
+const TILE_TYPES = [['ลอนคู่ (เดิม)', 'wave'], ['เรียบ', 'flat'], ['เกล็ดปลา', 'scale']];
+function tileChips() {
+  const box = $('tile-types');
+  for (const [name, type] of TILE_TYPES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.t = '';
+    b.textContent = name;
+    b.setAttribute('aria-pressed', String(type === 'wave'));
+    b.addEventListener('click', () => {
+      for (const other of box.children) other.setAttribute('aria-pressed', String(other === b));
+      setTileType(type);
+      render();
+    });
+    box.append(b);
+  }
+}
+
+// dimension lines around the whole house: width along the front, length down the right, height at the left corner
+const dims = new THREE.Group();
+scene.add(dims);
+const dimLabels = []; // { obj, el, key, value } in metres
+let dimsBuilt = false;
+const paintDims = () => {
+  for (const { el, key, value } of dimLabels) el.textContent = `${tr(key)} ${value.toFixed(2)} ${tr('ม.')}`;
+};
+function buildDims() {
+  const box = new THREE.Box3();
+  for (const layer of MODELS.house.layers) if (!layer.noFit) box.expandByObject(meshes[layer.id]);
+  const { min, max } = box;
+  const v = (x, y, z) => new THREE.Vector3(x, y, z);
+  const gy = min.y, zf = max.z + 1.2, xr = max.x + 1.2, xl = min.x - 1.2; // ground line, offsets from the walls
+  const segments = [
+    [v(min.x, gy, zf), v(max.x, gy, zf)],
+    [v(min.x, gy, max.z + 0.1), v(min.x, gy, zf + 0.2)], [v(max.x, gy, max.z + 0.1), v(max.x, gy, zf + 0.2)],
+    [v(min.x - 0.2, gy, zf - 0.2), v(min.x + 0.2, gy, zf + 0.2)], [v(max.x - 0.2, gy, zf - 0.2), v(max.x + 0.2, gy, zf + 0.2)],
+    [v(xr, gy, min.z), v(xr, gy, max.z)],
+    [v(max.x + 0.1, gy, min.z), v(xr + 0.2, gy, min.z)], [v(max.x + 0.1, gy, max.z), v(xr + 0.2, gy, max.z)],
+    [v(xr - 0.2, gy, min.z - 0.2), v(xr + 0.2, gy, min.z + 0.2)], [v(xr - 0.2, gy, max.z - 0.2), v(xr + 0.2, gy, max.z + 0.2)],
+    [v(xl, gy, max.z), v(xl, max.y, max.z)],
+    [v(min.x - 0.1, gy, max.z), v(xl - 0.2, gy, max.z)], [v(min.x - 0.1, max.y, max.z), v(xl - 0.2, max.y, max.z)],
+    [v(xl - 0.2, gy, max.z), v(xl + 0.2, gy, max.z)], [v(xl - 0.2, max.y, max.z), v(xl + 0.2, max.y, max.z)],
+  ];
+  const lines = new THREE.LineSegments(
+    new THREE.BufferGeometry().setFromPoints(segments.flat()),
+    new THREE.LineBasicMaterial({ color: 0xd9480f, depthTest: false, transparent: true }),
+  );
+  lines.renderOrder = 999; // drawn over the walls
+  dims.add(lines);
+  const text = [
+    ['กว้าง', max.x - min.x, (max.x + min.x) / 2, gy + 0.3, zf + 0.4],
+    ['ยาว', max.z - min.z, xr + 0.4, gy + 0.3, (max.z + min.z) / 2],
+    ['สูง', max.y - min.y, xl - 0.4, (max.y + min.y) / 2, max.z],
+  ];
+  for (const [key, value, x, y, z] of text) {
+    const el = document.createElement('div');
+    el.className = 'room';
+    const obj = new CSS2DObject(el);
+    obj.position.set(x, y, z);
+    dims.add(obj);
+    dimLabels.push({ obj, el, key, value });
+  }
+  paintDims();
+  dimsBuilt = true;
+}
 
 // canvas hidden by controls: left of the panel on desktop; toolbar and bottom sheet on phones
 function covered() {
@@ -121,16 +282,6 @@ observer.observe(view);
 observer.observe(panel);
 
 // ---------------------------------------------------------------- state and loading
-const state = {
-  model: 'house',
-  rebar: false,
-  names: true,
-  preset: { house: 0, structure: 0 }, // null once the user changes a checkbox
-  shown: Object.fromEntries(Object.entries(MODELS).map(([k, m]) => [k, new Set(m.presets[0].show)])),
-  openGroups: new Set(),
-  drawing: null, // { elevation: index } or { section: 'A' | 'B', at }; null = free 3D view
-  section3d: true, // sections open as a 3D cutaway; false = flat drawing
-};
 const isFlat = () => Boolean(state.drawing && !(state.drawing.section && state.section3d));
 const meshes = {}; // layer id -> Object3D, filled as files load
 const files = {}; // file -> promise
@@ -138,6 +289,11 @@ const loader = new GLTFLoader();
 
 function load(file, ids) {
   files[file] ??= loader.loadAsync(`${import.meta.env.BASE_URL}models/${file}`).then((gltf) => {
+    gltf.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = o.receiveShadow = true;
+      if (o.material.name === 'Grass') o.material.color.set(0x5f7d43); // calmer lawn so the house stays the focus
+    });
     for (const id of ids) {
       const object = gltf.scene.getObjectByName(id);
       if (!object) throw new Error(`${file}: layer ${id} is missing`);
@@ -145,7 +301,11 @@ function load(file, ids) {
       meshes[id] = object;
     }
     scene.add(gltf.scene);
-    if (ids.includes('house_roof')) applyRoofTiles(meshes.house_roof, renderer);
+    if (ids.includes('house_roof')) {
+      applyRoofTiles(meshes.house_roof, renderer);
+      collectPaints();
+      if (!$('roof-colors').children.length) { tileChips(); swatches('roof-colors', ROOF_COLORS, 'roof'); swatches('wall1-colors', WALL_COLORS, 'wall1'); swatches('wall2-colors', WALL_COLORS, 'wall2'); swatches('trim-colors', TRIM_COLORS, 'trim'); apply(); }
+    }
     applyNight();
   }).catch((error) => {
     delete files[file]; // allow a retry
@@ -165,6 +325,7 @@ function needed() {
 
 // ---------------------------------------------------------------- visibility and camera
 function applyVisibility() {
+  car.visible = bay.visible = state.model === 'house' && state.shown.house.has('house_site');
   for (const [key, model] of Object.entries(MODELS)) {
     for (const layer of model.layers) {
       const on = key === state.model && state.shown[key].has(layer.id);
@@ -200,6 +361,10 @@ function applyVisibility() {
     // CSS2DRenderer hides only on exactly `false`
     label.visible = Boolean(state.names && state.model === 'house' && has(layer) && meshes[layer] && named);
   }
+  if (state.dims && state.model === 'house' && !dimsBuilt && meshes.house_roof && meshes.house_floor1) buildDims();
+  const showDims = Boolean(state.dims && state.model === 'house' && dimsBuilt);
+  dims.visible = showDims;
+  for (const { obj } of dimLabels) obj.visible = showDims; // CSS2D labels ignore their group's visibility
   render();
 }
 
@@ -414,6 +579,10 @@ function buildPanel() {
   }));
 
   $('names-box').hidden = key !== 'house';
+  $('dims-box').hidden = key !== 'house';
+  $('color-box').hidden = key !== 'house';
+  $('dims').checked = state.dims;
+  $('lowgfx').checked = state.lowGfx;
   $('rebar-box').hidden = key !== 'structure';
   $('legend').hidden = !state.rebar;
   $('rebar').checked = state.rebar;
@@ -424,6 +593,56 @@ function setPanel(open) {
   panel.classList.toggle('closed', !open);
   const label = tr(open ? 'ย่อแผงควบคุม' : 'ขยายแผงควบคุม');
   Object.assign($('collapse'), { ariaExpanded: String(open), ariaLabel: label, title: label });
+}
+
+// folding sections: all open on desktop; on phones only the first stays open so the sheet is short
+const folds = [...document.querySelectorAll('details.fold')];
+const foldForScreen = () => folds.forEach((d, i) => { d.open = !phone.matches || i === 0; });
+foldForScreen();
+phone.addEventListener('change', foldForScreen);
+
+// save the 3D view as a PNG (share sheet on phones that have one, download elsewhere)
+$('shot').addEventListener('click', async () => {
+  render(); // the canvas is cleared after it is presented, so draw and copy in the same step
+  const { width, height } = renderer.domElement;
+  const canvas = Object.assign(document.createElement('canvas'), { width, height });
+  const context = canvas.getContext('2d');
+  context.fillStyle = night ? '#141a1f' : '#eef2f3';
+  context.fillRect(0, 0, width, height);
+  context.drawImage(renderer.domElement, 0, 0);
+  const blob = await new Promise((done) => canvas.toBlob(done, 'image/png'));
+  if (!blob) return showStatus(tr('บันทึกภาพไม่สำเร็จ'));
+  const file = new File([blob], 'saengdao-house.png', { type: 'image/png' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+    else {
+      const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file.name });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    }
+  } catch (error) {
+    if (error.name !== 'AbortError') showStatus(tr('บันทึกภาพไม่สำเร็จ')); // AbortError = the user closed the share sheet
+  }
+});
+
+// install as an app (Chrome and Android offer it; iPhone uses the hint under the button) and keep working offline
+let installEvent;
+addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  installEvent = event;
+  $('install').hidden = false;
+});
+$('install').addEventListener('click', async () => {
+  await installEvent?.prompt();
+  installEvent = null;
+  $('install').hidden = true;
+});
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then((reg) => {
+    // the first visit loaded everything before the worker took over, so hand it the list to store
+    const urls = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin));
+    reg.active?.postMessage({ cache: urls });
+  }).catch(() => {}); // blocked (private window, embedded preview): the app just works online only
 }
 
 function setTheme(theme) {
@@ -442,6 +661,22 @@ $('names').addEventListener('change', (event) => {
   state.names = event.target.checked;
   applyVisibility();
 });
+$('dims').addEventListener('change', (event) => {
+  state.dims = event.target.checked;
+  for (const room of rooms) paintRoom(room); // room sizes join the names
+  applyVisibility();
+});
+// low graphics: no shadows, one pixel per CSS pixel, no blur on the panels
+function setLowGfx(on, remember = true) {
+  state.lowGfx = on;
+  document.documentElement.classList.toggle('low', on);
+  renderer.shadowMap.enabled = !on;
+  renderer.setPixelRatio(on ? 1 : Math.min(devicePixelRatio, 2));
+  resize();
+  $('lowgfx').checked = on;
+  if (remember) try { localStorage.setItem('lowgfx', on ? '1' : '0'); } catch {} // private window: just not remembered
+}
+$('lowgfx').addEventListener('change', (event) => setLowGfx(event.target.checked));
 $('orbit').addEventListener('click', () => {
   const on = !controls.autoRotate;
   if (on && isFlat()) view3d(MODELS[state.model].presets[0].view); // a 3D cutaway keeps its cut while circling
@@ -467,7 +702,8 @@ phone.addEventListener('change', () => setPanel(!phone.matches));
 // everything the language touches is rebuilt from the Thai source text through tr()
 function relabel() {
   $('lang').firstElementChild.textContent = getLang() === 'th' ? 'EN' : 'ไทย'; // the language you would switch to
-  for (const { label, name } of rooms) label.element.textContent = tr(name);
+  for (const room of rooms) paintRoom(room);
+  paintDims();
   setOrbit(controls.autoRotate);
   setPanel(!panel.classList.contains('closed'));
   setTheme(document.documentElement.dataset.theme);
@@ -503,6 +739,10 @@ welcome.addEventListener('close', () => {
 apply();
 setTheme(document.documentElement.dataset.theme);
 setOrbit(false);
+let savedGfx = null;
+try { savedGfx = localStorage.getItem('lowgfx'); } catch {}
+// first visit: guess from the CPU (4 cores or fewer = low-end); not saved, so the user's own choice still wins later
+setLowGfx(savedGfx === null ? (navigator.hardwareConcurrency ?? 8) <= 4 : savedGfx === '1', savedGfx !== null);
 setPanel(!phone.matches); // phones start with the sheet folded so the model is visible
 $('lang').firstElementChild.textContent = getLang() === 'th' ? 'EN' : 'ไทย';
 let welcomed = false;

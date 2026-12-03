@@ -21,6 +21,8 @@ h1, h2, p { margin: 0; }
   color: #fff; font-size: 13px; font-weight: 500; white-space: nowrap;
 }
 
+.room .car-icon { width: 15px; height: 15px; vertical-align: -3px; margin-right: 5px; }
+
 .glass {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -101,9 +103,11 @@ input[type='checkbox'] { flex: none; width: 18px; height: 18px; margin: 0; accen
 .group-body { padding: 4px 6px 6px 24px; border-top: 1px solid var(--border); }
 
 /* rebar */
-#rebar-box, #names-box { margin-bottom: 14px; padding: 8px 10px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--solid); }
-#rebar-box .check, #names-box .check { padding-left: 0; font-weight: 500; }
-#rebar-box .check:hover, #names-box .check:hover { background: none; }
+#rebar-box, #names-box, #dims-box, #gfx-box { margin-bottom: 14px; padding: 8px 10px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--solid); }
+#rebar-box .check, #names-box .check, #dims-box .check, #gfx-box .check { padding-left: 0; font-weight: 500; }
+#rebar-box .check:hover, #names-box .check:hover, #dims-box .check:hover, #gfx-box .check:hover { background: none; }
+/* low-graphics mode: no blur, which is the costly part of the panels on weak GPUs */
+html.low .glass, html.low dialog::backdrop { backdrop-filter: none; }
 .switch input {
   appearance: none; position: relative; width: 40px; height: 22px;
   border-radius: 999px; background: var(--border); transition: background-color 0.15s;
@@ -226,3 +230,23 @@ dialog .hint { margin-top: 14px; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* colour pickers */
+#color-box .group-title { margin: 4px 0 6px; font-size: 13px; font-weight: 600; }
+#color-box .group-title:not(:first-child) { margin-top: 12px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.swatches button { width: 36px; height: 36px; padding: 0; border: 2px solid var(--border); border-radius: 50%; background: var(--c); }
+.swatches button:hover { border-color: var(--primary); }
+.swatches button[aria-pressed='true'] { border-color: var(--primary); box-shadow: 0 0 0 2px var(--solid), 0 0 0 4px var(--primary); }
+@media (pointer: coarse) { .swatches button { width: 44px; height: 44px; } }
+
+/* folding sections */
+.fold { margin-bottom: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--solid); }
+.fold > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 6px 12px; font-size: 14px; font-weight: 700; cursor: pointer; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: ''; width: 8px; height: 8px; border: solid var(--text-2); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.2s; }
+.fold[open] > summary::after { transform: rotate(225deg); }
+.fold > summary:focus-visible { outline: 3px solid var(--primary); outline-offset: -3px; border-radius: 12px; }
+.fold > :not(summary) { margin-left: 12px; margin-right: 12px; }
+.fold > :last-child { margin-bottom: 12px; }
+@media (prefers-reduced-motion: reduce) { .fold > summary::after { transition: none; } }
