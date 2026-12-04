@@ -103,8 +103,8 @@ input[type='checkbox'] { flex: none; width: 18px; height: 18px; margin: 0; accen
 .group-body { padding: 4px 6px 6px 24px; border-top: 1px solid var(--border); }
 
 /* rebar */
-#rebar-box, #names-box, #dims-box, #gfx-box { margin-bottom: 14px; padding: 8px 10px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--solid); }
-#rebar-box .check, #names-box .check, #dims-box .check, #gfx-box .check { padding-left: 0; font-weight: 500; }
+#rebar-box, #names-box, #dims-box, #gfx-box, #furniture-box { margin-bottom: 14px; padding: 8px 10px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--solid); }
+#rebar-box .check, #names-box .check, #dims-box .check, #gfx-box .check, #furniture-box .check { padding-left: 0; font-weight: 500; }
 #rebar-box .check:hover, #names-box .check:hover, #dims-box .check:hover, #gfx-box .check:hover { background: none; }
 /* low-graphics mode: no blur, which is the costly part of the panels on weak GPUs */
 html.low .glass, html.low dialog::backdrop { backdrop-filter: none; }
@@ -250,3 +250,6 @@ dialog .hint { margin-top: 14px; }
 .fold > :not(summary) { margin-left: 12px; margin-right: 12px; }
 .fold > :last-child { margin-bottom: 12px; }
 @media (prefers-reduced-motion: reduce) { .fold > summary::after { transition: none; } }
+
+/* exploded-view tier labels: dark pill so they read as a different kind of label from room names */
+.room.tier { background: #1f2933; color: #fff; font-weight: 700; letter-spacing: 0.01em; }

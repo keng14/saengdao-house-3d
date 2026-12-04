@@ -6,6 +6,23 @@ import { CONCRETE, MODELS, NIGHT_LAMPS, PLANS, REBAR_FILE, SECTIONS, crosses } f
 import { ROOF_MATERIAL, roofUV } from '../src/roofTiles.js';
 import { cutPlane } from '../src/sectionCut.js';
 import { line, sum, toCsv } from '../src/boqMath.js';
+import { DOOR_ZONES, FURNISHED, buildInterior } from '../src/interior.js';
+
+// furniture: every furnished room exists, and every piece stays inside its room's plan span
+for (const name of FURNISHED) assert.ok(MODELS.house.rooms.some((r) => r.name === name), `interior: no room ${name}`);
+for (const [layer, group] of Object.entries(buildInterior(MODELS.house.rooms))) {
+  for (const mesh of group.children) {
+    const x = mesh.position.x, y = -mesh.position.z, w = mesh.scale.x / 2, d = mesh.scale.z / 2;
+    const room = MODELS.house.rooms.find((r) => r.layer === layer && r.span[0] <= x && x <= r.span[1] && r.span[2] <= y && y <= r.span[3]);
+    assert.ok(room && x - w >= room.span[0] + 0.08 && x + w <= room.span[1] - 0.08 && y - d >= room.span[2] + 0.08 && y + d <= room.span[3] - 0.08,
+      `interior: piece at ${x.toFixed(2)}, ${y.toFixed(2)} on ${layer} pokes into a wall (keep 8 cm clear of the room edge)`);
+    if (mesh.scale.y < 0.02) continue; // rugs may run under a door
+    for (const [door, [x0, x1, y0, y1]] of Object.entries(DOOR_ZONES[layer])) {
+      assert.ok(x + w <= x0 + 0.01 || x - w >= x1 - 0.01 || y + d <= y0 + 0.01 || y - d >= y1 - 0.01,
+        `interior: piece at ${x.toFixed(2)}, ${y.toFixed(2)} on ${layer} blocks the ${door} door`);
+    }
+  }
+}
 
 function gltf(file) {
   const data = readFileSync(new URL(`../public/models/${file}`, import.meta.url));

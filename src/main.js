@@ -6,6 +6,7 @@ import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer
 import { CONCRETE, ELEVATIONS, MODELS, NIGHT_LAMPS, PLANS, REBAR_FILE, SECTIONS, crosses } from './layers.js';
 import { applyRoofTiles, setTileType } from './roofTiles.js';
 import { CAR_ICON, buildBay, buildCar } from './car.js';
+import { buildInterior } from './interior.js';
 import { createSectionCut } from './sectionCut.js';
 import { apply, getLang, setLang, tr } from './i18n.js';
 
@@ -48,6 +49,8 @@ for (const [x, y, z, power, color] of [[-7, 10, 6, SUN[0], 0xfff1dc], [8, 5, -4,
   suns.push(sun);
   scene.add(sun);
 }
+const interior = buildInterior(MODELS.house.rooms); // { house_floor1: Group, house_floor2: Group }
+scene.add(...Object.values(interior));
 const car = buildCar();
 const bay = buildBay();
 scene.add(car, bay);
@@ -107,6 +110,7 @@ const state = {
   rebar: false,
   names: true,
   dims: false,
+  furniture: true,
   lowGfx: false,
   preset: { house: 0, structure: 0 }, // null once the user changes a checkbox
   shown: Object.fromEntries(Object.entries(MODELS).map(([k, m]) => [k, new Set(m.presets[0].show)])),
@@ -114,6 +118,12 @@ const state = {
   drawing: null, // { elevation: index } or { section: 'A' | 'B', at }; null = free 3D view
   section3d: true, // sections open as a 3D cutaway; false = flat drawing
 };
+let explodeT = 0; // 0 = floors in place, 1 = fully exploded
+// how far each layer rises when exploded (metres): house by floor, structure by its panel group
+const lift = (layer) => ({ house_floor2: 2, house_roof: 4 })[layer.id] ?? ({ 'ชั้น 1': 1, 'ชั้น 2': 2.2, 'หลังคา': 3.4 })[layer.group] ?? 0;
+// explodeAt(lift) = how far a tier has risen, 0..1 (a little over 1 while it bounces)
+let explodeAt = () => 0;
+const explodeOffset = (up) => up * explodeAt(up);
 const roomSize = ({ span: [x0, x1, y0, y1] }) => `${(x1 - x0).toFixed(1)} × ${(y1 - y0).toFixed(1)} ${tr('ม.')}`;
 const roomText = (room) => [tr(room.name), room.cars && tr(`${room.cars} คัน`), state.dims && roomSize(room)]
   .filter(Boolean).join(' · ');
@@ -326,6 +336,7 @@ function needed() {
 // ---------------------------------------------------------------- visibility and camera
 function applyVisibility() {
   car.visible = bay.visible = state.model === 'house' && state.shown.house.has('house_site');
+  for (const [layer, group] of Object.entries(interior)) group.visible = state.furniture && state.model === 'house' && state.shown.house.has(layer);
   for (const [key, model] of Object.entries(MODELS)) {
     for (const layer of model.layers) {
       const on = key === state.model && state.shown[key].has(layer.id);
@@ -357,12 +368,12 @@ function applyVisibility() {
     const named = section ? crosses(span, section, state.drawing.at)
       : plan !== undefined ? layer === PLANS[plan].floor : !state.drawing && (open || closed);
     const [x, y] = [section?.axis === 'x' ? state.drawing.at : at[0], section?.axis === 'y' ? state.drawing.at : at[1]];
-    label.position.set(x, at[2] + 1, -y);
+    label.position.set(x, at[2] + 1 + explodeOffset(lift({ id: layer })), -y); // rides with its floor when exploded
     // CSS2DRenderer hides only on exactly `false`
     label.visible = Boolean(state.names && state.model === 'house' && has(layer) && meshes[layer] && named);
   }
   if (state.dims && state.model === 'house' && !dimsBuilt && meshes.house_roof && meshes.house_floor1) buildDims();
-  const showDims = Boolean(state.dims && state.model === 'house' && dimsBuilt);
+  const showDims = Boolean(state.dims && state.model === 'house' && dimsBuilt && !explodeT); // lines would float off an exploded house
   dims.visible = showDims;
   for (const { obj } of dimLabels) obj.visible = showDims; // CSS2D labels ignore their group's visibility
   render();
@@ -407,6 +418,7 @@ function drawingDirection() {
 
 function openDrawing(drawing) {
   setOrbit(false);
+  setExplode(0); // cuts and plans need every floor in its real place
   state.drawing = drawing;
   state.preset[state.model] = 0; // drawings start from the whole building
   state.shown[state.model] = new Set(drawing.plan !== undefined ? PLANS[drawing.plan].show : MODELS[state.model].presets[0].show);
@@ -661,11 +673,209 @@ $('names').addEventListener('change', (event) => {
   state.names = event.target.checked;
   applyVisibility();
 });
+$('furniture').addEventListener('change', (event) => {
+  state.furniture = event.target.checked;
+  applyVisibility();
+});
 $('dims').addEventListener('change', (event) => {
   state.dims = event.target.checked;
   for (const room of rooms) paintRoom(room); // room sizes join the names
   applyVisibility();
 });
+// ---------------------------------------------------------------- animations: construction sequence and exploded floors
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const ease = (t) => 1 - (1 - t) ** 3;
+function tween(ms, step, curve = ease) { // step(0..1) each frame; resolves when done
+  if (reduceMotion.matches) { step(1); return Promise.resolve(); }
+  return new Promise((done) => {
+    const start = performance.now();
+    const frame = (now) => {
+      const t = Math.min(1, (now - start) / ms);
+      step(curve(t));
+      render();
+      if (t < 1) requestAnimationFrame(frame); else done();
+    };
+    requestAnimationFrame(frame);
+  });
+}
+const wait = (ms) => new Promise((done) => setTimeout(done, reduceMotion.matches ? ms * 3 : ms)); // no motion: hold each step longer
+const baseY = (object) => (object.userData.baseY ??= object.position.y);
+
+// tiers for the exploded view: a label with the level, and dashed guides back to where each tier sits.
+// level = metres above ground (finished floor levels from the drawings); null = bottom of the tier's own parts.
+const TIERS = {
+  house: [
+    { name: 'ชั้น 1', ids: ['house_floor1'], level: 0.5 },
+    { name: 'ชั้น 2', ids: ['house_floor2'], level: 3.75 },
+    { name: 'หลังคา', ids: ['house_roof'], level: null },
+  ],
+  structure: [
+    { name: 'ฐานราก', ids: ['s_footings'], level: null },
+    { name: 'ชั้น 1', ids: ['s_beams1', 's_slabs1', 's_columns1', 's_stair'], level: 0.5 },
+    { name: 'ชั้น 2', ids: ['s_beams2', 's_slabs2', 's_columns2'], level: 3.75 },
+    { name: 'หลังคา', ids: ['s_roof', 's_purlins', 's_eaves'], level: null },
+  ],
+};
+const guides = new THREE.LineSegments(new THREE.BufferGeometry(),
+  new THREE.LineDashedMaterial({ color: 0x5b6470, dashSize: 0.18, gapSize: 0.12, transparent: true, opacity: 0.85 }));
+guides.renderOrder = 998;
+scene.add(guides);
+const tierInfo = {}; // model -> [{ name, ids, level, lift, box, label }], measured once the model has loaded
+function tiersFor(key) {
+  return (tierInfo[key] ??= TIERS[key].flatMap(({ name, ids, level }) => {
+    const layer = MODELS[key].layers.find((l) => l.id === ids[0]);
+    const box = new THREE.Box3();
+    for (const id of ids) if (meshes[id]) box.expandByObject(meshes[id]);
+    if (box.isEmpty()) return [];
+    const up = lift(layer);
+    box.translate(new THREE.Vector3(0, -up * explodeAt(up), 0)); // measure the tier where it rests
+    const el = document.createElement('div');
+    el.className = 'room tier';
+    const label = new CSS2DObject(el);
+    label.visible = false;
+    scene.add(label);
+    const tier = { name, ids, level: level ?? box.min.y, lift: up, box, label };
+    paintTier(tier);
+    return [tier];
+  }));
+}
+const paintTier = ({ name, level, label }) => {
+  label.element.textContent = `${tr(name)} ${level < 0 ? '−' : '+'}${Math.abs(level).toFixed(2)} ${tr('ม.')}`;
+};
+
+function placeExplode() {
+  const off = explodeOffset;
+  for (const model of Object.values(MODELS)) {
+    for (const layer of model.layers) {
+      for (const id of [layer.id, layer.rebar]) if (meshes[id]) meshes[id].position.y = baseY(meshes[id]) + off(lift(layer));
+    }
+  }
+  for (const [layer, group] of Object.entries(interior)) group.position.y = off(lift({ id: layer }));
+
+  const points = [];
+  for (const [key, list] of Object.entries(tierInfo)) {
+    for (const tier of list) {
+      const { box, label } = tier;
+      const rise = off(tier.lift);
+      label.visible = explodeT > 0 && key === state.model && tier.ids.some((id) => state.shown[key].has(id));
+      label.position.set(box.min.x - 0.4, tier.level + rise, box.max.z + 0.4); // front-left corner
+      if (!label.visible || rise < 0.05) continue;
+      for (const [x, z] of [[box.min.x, box.min.z], [box.max.x, box.min.z], [box.min.x, box.max.z], [box.max.x, box.max.z]]) {
+        points.push(new THREE.Vector3(x, box.min.y, z), new THREE.Vector3(x, box.min.y + rise, z));
+      }
+    }
+  }
+  guides.geometry.dispose();
+  guides.geometry = new THREE.BufferGeometry().setFromPoints(points);
+  guides.computeLineDistances();
+  guides.visible = points.length > 0;
+  applyVisibility();
+}
+function setExplode(t) {
+  explodeAt = () => t;
+  explodeT = t;
+  $('explode').textContent = tr(t ? 'รวมชั้น' : 'แยกชั้น');
+  $('explode').setAttribute('aria-pressed', String(t > 0));
+  placeExplode();
+}
+
+const STAGGER = 0.2; // s between tiers
+const RISE = 0.8; // s for one tier
+const backOut = (x) => 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2; // ends with a small overshoot and settle
+let savedView = null; // camera before exploding, restored when the floors combine
+$('explode').addEventListener('click', async () => {
+  closeDrawing();
+  setOrbit(false);
+  const from = explodeT ? 1 : 0, to = 1 - from;
+  tiersFor(state.model);
+  // exploding: top tier leaves first; combining: the lowest lands first and the roof last
+  const order = [...new Set(MODELS[state.model].layers.map(lift))].filter((l) => l > 0).sort((a, b) => (to ? b - a : a - b));
+  const total = RISE + STAGGER * Math.max(0, order.length - 1);
+
+  // where the camera should end: pulled back so the whole exploded model fits
+  const start = { pos: camera.position.clone(), target: controls.target.clone() };
+  let end = savedView;
+  if (to) {
+    savedView = start;
+    explodeAt = () => 1;
+    placeExplode();
+    fit(start.pos.clone().sub(start.target).toArray()); // same angle: looking down more would hide the gaps
+    camera.position.lerp(controls.target, -0.08); // a little extra room around the labels
+    end = { pos: camera.position.clone(), target: controls.target.clone() };
+    explodeAt = () => from;
+  } else savedView = null;
+  end ??= start;
+  camera.position.copy(start.pos);
+  controls.target.copy(start.target);
+
+  explodeT = 1; // labels and guides stay on until the floors have fully landed
+  $('explode').disabled = true;
+  await tween(total * 1000, (k) => {
+    const now = k * total;
+    explodeAt = (up) => {
+      const i = order.indexOf(up);
+      const x = i < 0 ? 1 : Math.min(1, Math.max(0, (now - i * STAGGER) / RISE));
+      return from + (to - from) * backOut(x);
+    };
+    const c = ease(k);
+    camera.position.lerpVectors(start.pos, end.pos, c);
+    controls.target.lerpVectors(start.target, end.target, c);
+    controls.update();
+    placeExplode();
+  }, (t) => t);
+  setExplode(to);
+  $('explode').disabled = false;
+});
+
+// construction order: structure first, then the finished house floor by floor. [model, layer ids, caption]
+const BUILD_STEPS = [
+  ['structure', ['s_piles'], 'เสาเข็ม (ย่อเหลือ 5 ม.)'], ['structure', ['s_footings'], 'ฐานราก'],
+  ['structure', ['s_beams1'], 'คานชั้น 1'], ['structure', ['s_slabs1'], 'พื้นชั้น 1'], ['structure', ['s_columns1'], 'เสาชั้น 1'],
+  ['structure', ['s_beams2'], 'คานชั้น 2'], ['structure', ['s_slabs2'], 'พื้นชั้น 2'], ['structure', ['s_stair'], 'บันไดไม้'],
+  ['structure', ['s_columns2'], 'เสาชั้น 2'], ['structure', ['s_roof', 's_eaves'], 'โครงเหล็กหลังคา'], ['structure', ['s_purlins'], 'แปเหล็ก'],
+  ['house', ['house_site', 'house_floor1'], 'ผนัง ประตู หน้าต่าง ชั้น 1'], ['house', ['house_floor2'], 'ผนัง ประตู หน้าต่าง ชั้น 2'],
+  ['house', ['house_roof'], 'มุงกระเบื้องหลังคา'],
+];
+let building = null; // the run in progress, so a second press stops it
+const busyParts = () => [$('tabs'), $('presets'), ...document.querySelectorAll('details.fold:not(#anim-fold)'), $('explode')];
+async function playConstruction() {
+  const run = (building = {});
+  const live = () => building === run;
+  busyParts().forEach((el) => { el.inert = true; });
+  $('build').textContent = tr('หยุด');
+  $('build').setAttribute('aria-pressed', 'true');
+  setOrbit(false);
+  closeDrawing();
+  setExplode(0);
+  // frame the finished house once, so the camera stays still while it is built
+  state.model = 'house';
+  state.shown.house = new Set(MODELS.house.presets[0].show);
+  await refresh(MODELS.house.presets[0].view);
+  for (const key of Object.keys(MODELS)) state.shown[key] = new Set();
+  for (const [i, [model, ids, caption]] of BUILD_STEPS.entries()) {
+    if (!live()) break;
+    if (state.model !== model) { state.model = model; await refresh(); }
+    showStatus(`${tr('ขั้นที่')} ${i + 1}/${BUILD_STEPS.length} · ${tr(caption)}`);
+    for (const id of ids) state.shown[model].add(id);
+    applyVisibility();
+    const parts = ids.map((id) => meshes[id]).filter(Boolean);
+    await tween(700, (k) => parts.forEach((o) => { o.position.y = baseY(o) + 2 * (1 - k); })); // drop into place
+    await wait(450);
+  }
+  for (const o of Object.values(meshes)) o.position.y = baseY(o); // a stopped run may leave a part mid-drop
+  const finished = live();
+  state.model = 'house';
+  state.preset.house = 0;
+  state.shown.house = new Set(MODELS.house.presets[0].show);
+  building = null;
+  busyParts().forEach((el) => { el.inert = false; });
+  $('build').textContent = tr('เล่นลำดับการก่อสร้าง');
+  $('build').setAttribute('aria-pressed', 'false');
+  await refresh();
+  if (finished) showStatus(tr('ก่อสร้างเสร็จ'));
+}
+$('build').addEventListener('click', () => { if (building) building = null; else playConstruction(); });
+
 // low graphics: no shadows, one pixel per CSS pixel, no blur on the panels
 function setLowGfx(on, remember = true) {
   state.lowGfx = on;
@@ -704,6 +914,9 @@ function relabel() {
   $('lang').firstElementChild.textContent = getLang() === 'th' ? 'EN' : 'ไทย'; // the language you would switch to
   for (const room of rooms) paintRoom(room);
   paintDims();
+  for (const list of Object.values(tierInfo)) list.forEach(paintTier);
+  $('explode').textContent = tr(explodeT ? 'รวมชั้น' : 'แยกชั้น'); // the generic translation pass only knows the starting label
+  $('build').textContent = tr(building ? 'หยุด' : 'เล่นลำดับการก่อสร้าง');
   setOrbit(controls.autoRotate);
   setPanel(!panel.classList.contains('closed'));
   setTheme(document.documentElement.dataset.theme);

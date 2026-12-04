@@ -79,6 +79,10 @@
           <p class="group-title" data-t>สีบัวและขอบ</p>
           <div class="swatches" id="trim-colors" role="group" data-ta="aria-label" aria-label="สีบัวและขอบ"></div>
         </details>
+        <div id="furniture-box">
+          <label class="check switch"><input type="checkbox" id="furniture" role="switch" checked /> <span data-t>แสดงเฟอร์นิเจอร์</span></label>
+          <p class="hint" data-t>เฟอร์นิเจอร์จัดวางเพื่อให้เห็นการใช้งานของห้อง ไม่ใช่แบบตกแต่งจริง</p>
+        </div>
         <div id="dims-box" hidden>
           <label class="check switch"><input type="checkbox" id="dims" role="switch" /> <span data-t>แสดงขนาด (เมตร)</span></label>
         </div>
@@ -105,6 +109,14 @@
           <div id="layers"></div>
         </details>
 
+        <details id="anim-fold" class="fold" open>
+          <summary data-t>แอนิเมชัน</summary>
+          <div class="chips">
+            <button type="button" id="build" aria-pressed="false" data-t>เล่นลำดับการก่อสร้าง</button>
+            <button type="button" id="explode" aria-pressed="false" data-t>แยกชั้น</button>
+          </div>
+          <p class="hint" data-t>ลำดับการก่อสร้างเป็นภาพประกอบ ไม่ใช่แผนงานก่อสร้างจริง</p>
+        </details>
         <details id="share-fold" class="fold" open>
           <summary data-t>บันทึกและติดตั้ง</summary>
           <div class="chips">
